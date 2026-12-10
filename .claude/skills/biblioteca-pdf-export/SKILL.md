@@ -1,6 +1,6 @@
 ---
 name: biblioteca-pdf-export
-description: Exporta documentos markdown da Biblioteca pessoal de documentação técnica (tasks/, handover-tecnico/, reqs/ e os tipos antigos task-code/, task-planning/, testes/, resumo/, cada .md com frontmatter YAML: type, status, repo, task, author, updated, titulo_busca, function, pr_merged/pr_pending) para PDF em tema escuro, na paleta real do dashboard da Biblioteca. Use sempre que o usuário pedir para "exportar pra PDF", "gerar PDF", "converter documento da Biblioteca", "mandar handover pro PO" ou mencionar um número de task/arquivo da Biblioteca junto com PDF. Também use proativamente quando o usuário disser que vai compartilhar um `handover-tecnico` ou `testes` com alguém fora do time técnico.
+description: Gera PDF em tema escuro (paleta do dashboard) a partir da Biblioteca — é o substituto do handover-tecnico. Use quando o usuário pedir "exportar pra PDF", "gerar PDF", "handover", "mandar pro PO/QA/operação", "doc pra quem testa" ou citar task da Biblioteca junto com PDF. Para leitor humano, reescreve o estado da task (tasks/) num texto próprio antes de converter; converte também docs antigos (task-code, testes, resumo, handover-tecnico, reqs).
 license: Personal use
 ---
 
@@ -30,7 +30,8 @@ Por que trocou do `wkhtmltopdf` (WebKit de 2012):
 `weasyprint` segue descartado: falha ao carregar `libgobject` no Windows
 mesmo com o runtime GTK3 oficial (testado em 2026-09-11, 2 instaladores).
 
-Versão anterior (wkhtmltopdf) no histórico git da Biblioteca.
+Versão anterior (wkhtmltopdf) no histórico git da Biblioteca e em
+um backup local (opcional).
 
 ## Dependências — não checar antes de converter
 
@@ -52,8 +53,23 @@ não é escaneada pelo `sync-all.ps1`.
 
 ```
 (motor: Edge headless)
-OK: C:\...\exportacoes\108364-metricas-reativacao.pdf
+OK: C:\...\exportacoes\1234-minha-task.pdf
 ```
+
+## Doc para terceiro (substitui o handover-tecnico)
+
+`tasks/` é escrito para agente (frases curtas, IDs, armadilhas). Quando o pedido é um
+documento para pessoa (PO, QA, operação, outro dev), não converter o `tasks/` direto:
+
+1. Ler o estado da task (`tasks/{card}-{slug}.md`) e, se precisar, o `reqs/` e o historico.
+2. Escrever um `.md` temporário no scratchpad da sessão (nunca na Biblioteca), com
+   frontmatter mínimo (`type`, `status`, `repo`, `task`, `updated`) e só o que o leitor precisa:
+   - regra de negócio citada do REQ em blockquote (`> REQ, CA-XX: "trecho"`);
+   - sem histórico de tentativa e erro, sem jargão da Biblioteca, sem "conforme solicitado";
+   - tom profissional e frases completas (sem `pra`/`pro`/`né`), sem "nós"/"nosso";
+   - para quem testa: pré-requisitos, links, passo a passo e resultado esperado.
+3. Converter com saída explícita em `exportacoes/{card}-{slug}-{publico}.pdf`.
+4. Não guardar o `.md` temporário: o PDF é o artefato; a fonte de verdade segue no `tasks/`.
 
 ## Opções por documento (frontmatter)
 

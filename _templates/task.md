@@ -15,18 +15,33 @@ author: Seu Nome
 
 # Titulo curto da entrega
 
-<!-- Um arquivo por card (todos os repos). Substitui task-code + task-planning
-+ testes + resumo. IDs moram no frontmatter (`task:` = card ancora, `ids:` =
-papeis, `pr_*` = PRs) e o sync gera o bloco "IDs/PRs" acima - no texto, citar
-o PAPEL ("Task QA", "PR do back"), nao o numero. Se precisar citar: `AZ 118403`
-para work item, `repo#558` para PR. Nunca `#118403`. -->
+<!-- ESTADO da task, lido pelo agente para retomar: no maximo 150 linhas.
+Historico (review, tabelas de teste, plano antigo, decisao substituida) vai em
+tasks/TASK_ID-slug.historico.md, so' por acrescimo. IDs no frontmatter
+(task = card ancora, ids = papeis); PR so' via _ferramenta/scripts/add-pr.ps1
+(sem PR, sem linha pr_pending). No texto, citar o papel ("Task QA", "PR do
+back"); numero so' como `AZ 118403` / `repo#558`. -->
 
 ## Status atual
 
-<!-- Snapshot, reescrito a cada toque (nao log). 2-5 bullets: onde esta, o que
-bloqueia. Sem run id, hash ou URL - isso fica em Review. -->
+<!-- Snapshot de 2 a 5 bullets, reescrito a cada toque. Sem PR, URL, hash. -->
 
 ## O que falta
+
+<!-- Checklist `- [ ]`. Unico lugar com instrucao que ainda vale (limpeza,
+estado deixado no ambiente). Item feito sai NO MESMO PASSO da acao. Com
+`- [ ]` aberto o sweep nao fecha a task, mesmo com todos os PRs mergeados. -->
+
+## Decisoes vigentes
+
+<!-- Decisao do PO/dev que restringe o trabalho, com data. Ex.: "2026-12-09 PO:
+Sinotica sem comandos". Se mudar, reescrever aqui e mover a antiga para o
+historico. -->
+
+## Armadilhas
+
+<!-- O que ja enganou um agente nesta task (branch ja mergeada, simulador
+local escondendo falha, env duplicado). Uma linha cada. -->
 
 ## Plano
 
@@ -36,11 +51,20 @@ bloqueia. Sem run id, hash ou URL - isso fica em Review. -->
 
 ### Mudancas por repo
 
+<!-- Divergiu do plano? Uma linha aqui NA HORA (ex.: "removido, nao
+escondido"). -->
+
 ### Riscos e bloqueios
 
 ## Testes unitarios
 
+<!-- Resultado em uma ou duas linhas (o dashboard le esta secao: use ❌ ou
+"falhou" se falhar). Tabela completa no historico. -->
+
 ## Testes manuais
+
+<!-- Resultado em poucas linhas (o dashboard le: ⏳ ou "pendente" se faltar).
+Roteiro e evidencias no historico. -->
 
 ## O que foi implementado
 
@@ -48,7 +72,6 @@ bloqueia. Sem run id, hash ou URL - isso fica em Review. -->
 
 ## REQs seguidas
 
-## Review
-
-<!-- ### Rodada N - YYYY-MM-DD - Aprovado | Ajustes solicitados
-Findings, deploy, run ids e hashes ficam AQUI, nunca em Status atual. -->
+<!-- Ajustes QA: secao "## Ajustes QA — rodada N" com **Reportado:**,
+**Causa raiz:** e **Corrigido:** (o dashboard mostra como card). Review e
+deploy: no historico. -->

@@ -24,7 +24,13 @@ foreach ($d in $parsedDocs) {
         $age = ($todayDate - [datetime]::ParseExact($updated, 'yyyy-MM-dd', $null)).Days
         if ($age -gt $staleDays) { $statusLabel = "$statusLabel (parado ha $age dias)" }
     }
+    $rec = [ordered]@{ path = $rel; type = $p.Meta['type']; status = $status; task = $p.Meta['task'] }
+    foreach ($k in @('ids', 'repo', 'titulo_busca', 'function', 'cluster', 'branch', 'pr_pending', 'pr_merged')) {
+        if ($p.Meta[$k]) { $rec[$k] = Clean-Field $p.Meta[$k] }
+    }
+    $rec['updated'] = $updated
     $rows += [PSCustomObject]@{
+        Json = ($rec | ConvertTo-Json -Compress)
         Updated = $updated
         Type = $p.Meta['type']
         Status = $status
@@ -39,8 +45,8 @@ $tableHeader = @(
 )
 
 # INDEX.md fica pequeno de proposito (ativas + cabecalho) - e' o unico arquivo
-# que se espera ler por completo; historico cresce pra sempre em CATALOGO.md,
-# consultado so por grep/busca pontual (ver controle-documentacao).
+# que se espera ler por completo. Historico: catalogo.jsonl, um doc por linha
+# (grep devolve o registro inteiro numa linha - feito para agente, nao humano).
 $index = @(
     '# Indice - Biblioteca'
     ''
@@ -58,7 +64,7 @@ $index = @(
     '| Regras | [`01-regras-biblioteca.md`](01-regras-biblioteca.md) |'
     '| Task nova (formato atual) | [`_templates/task.md`](_templates/task.md), salvar em `tasks/` |'
     '| Sincronizar tabelas + indice | ``_ferramenta/scripts/sync-all.ps1`` |'
-    '| Historico completo (busca pontual, nao ler por completo) | [`CATALOGO.md`](CATALOGO.md) |'
+    '| Historico (grep, um doc por linha) | `catalogo.jsonl` |'
     ''
     '---'
     ''
@@ -76,29 +82,8 @@ if ($active.Count -gt 0) {
 $out = Join-Path $root 'INDEX.md'
 [System.IO.File]::WriteAllText($out, ($index -join "`r`n"))
 
-$catalogo = @(
-    '# Catalogo completo - Biblioteca'
-    ''
-    '> **Gerado automaticamente.** Nao editar. Historico de tudo, agrupado por'
-    '> tipo, mais recente primeiro. So consultar via grep/busca pontual — nao'
-    '> ler por completo (cresce pra sempre). Ativas ficam em [`INDEX.md`](INDEX.md).'
-    ''
-    '---'
-    ''
-)
-
-$groupOrder = @('task', 'task-code', 'task-planning', 'testes', 'resumo', 'handover-tecnico', 'delegada', 'rules')
-foreach ($type in $groupOrder) {
-    $group = $rows | Where-Object { $_.Type -eq $type } | Sort-Object Updated -Descending
-    if ($group.Count -eq 0) { continue }
-    $typeLabel = if ($script:TypeLabels.ContainsKey($type)) { $script:TypeLabels[$type] } else { $type }
-    $catalogo += "## $typeLabel"
-    $catalogo += ''
-    $catalogo += $tableHeader
-    foreach ($r in $group) { $catalogo += $r.Line }
-    $catalogo += ''
-}
-
-$catOut = Join-Path $root 'CATALOGO.md'
-[System.IO.File]::WriteAllText($catOut, ($catalogo -join "`r`n"))
+# catalogo.jsonl: todos os docs com frontmatter, mais recente primeiro.
+$catOut = Join-Path $root 'catalogo.jsonl'
+$jsonl = @($rows | Sort-Object Updated -Descending | ForEach-Object { $_.Json })
+[System.IO.File]::WriteAllText($catOut, (($jsonl -join "`n") + "`n"))
 Write-Host "build-index: $($rows.Count) entradas"

@@ -6,8 +6,8 @@
 ![Local-first](https://img.shields.io/badge/local--first-100%25-2ea44f)
 ![Zero deps](https://img.shields.io/badge/depend%C3%AAncias-zero-6b5628)
 
-Spec, plano, teste e handover de cada task, num dashboard visual gerado a
-partir de Markdown puro versionado em Git. Sem banco, sem servidor, sem
+Estado, plano, testes e histórico de cada task, num dashboard visual gerado a
+partir de Markdown puro versionado em Git; quando precisar mandar para alguém, um PDF. Sem banco, sem servidor, sem
 build. O agente (Claude Code) escreve os documentos; você navega.
 
 > Telas com dados fictícios, só pra ilustrar.
@@ -50,14 +50,18 @@ Uma página HTML estática, salva nos favoritos do navegador.
 
 > Setup não disparou sozinho? Peça: *"roda a skill biblioteca-setup"*.
 
-No dia a dia, peça ao Claude ("cria um task-code pra essa task") — a skill
+No dia a dia, peça ao Claude ("cria a task pra esse card") — a skill
 `controle-documentacao` escolhe template, pasta, frontmatter e roda o sync.
 
 ## Como funciona
 
-Cada task vira **um** `.md` em `tasks/` (status, plano, testes e review no mesmo
-arquivo), com o card original verbatim em `reqs/`. O `sync-all.ps1` lê tudo e
-regenera `INDEX.md`, `CATALOGO.md` e os dados do dashboard (`dashboard-visual/data.js`):
+Cada task vira dois arquivos em `tasks/`: o **estado** (`{card}-{slug}.md`, até 150
+linhas: status, o que falta, decisões, armadilhas, plano, resultado dos testes) e o
+**histórico** (`{card}-{slug}.historico.md`, só acréscimo: review, tabelas de teste,
+spec antiga). O agente retoma lendo só o estado. O card original fica verbatim em
+`reqs/`. Handover ou doc para outra pessoa não vira doc: vira PDF em `exportacoes/`.
+O `sync-all.ps1` lê tudo e regenera `INDEX.md` (ativas), `catalogo.jsonl` (um doc por
+linha, para busca) e os dados do dashboard (`dashboard-visual/data.js`):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/sync-all.ps1
@@ -73,7 +77,7 @@ Tipos, status, nomenclatura e estrutura completa:
 | `controle-documentacao` | Gate pra criar/editar qualquer doc (template, status, sync) |
 | `biblioteca-setup` | Cadastro guiado na primeira sessão |
 | `importar-historico-github` | Gera docs `tasks/` a partir dos seus PRs no GitHub |
-| `biblioteca-pdf-export` | Converte um doc em PDF no tema do dashboard (pra mandar pra PO/QA) |
+| `biblioteca-pdf-export` | PDF no tema do dashboard pra PO/QA/operação — substitui o handover |
 | `testes-manuais` | Monta e registra o roteiro de teste manual (API ou tela) no doc da task |
 | `mock-completo` | Garante que dado mockado pra teste local cubra o fluxo inteiro da task |
 | `delegar-task` | Analisa uma task, passa pra outro dev, acompanha PRs e registra o review (aba **Time**) |

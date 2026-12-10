@@ -41,7 +41,7 @@
     </nav>
     <div class="hdr-actions">
       <a class="hdr-btn claude-btn" id="quick-open-btn" href="#" title="Abre o Claude no repositório escolhido no campo ao lado">Abrir Claude</a>
-      <a class="hdr-btn primary-link" href="nova-task.html" target="_blank">+ Nova Task</a>
+      <button type="button" class="hdr-btn primary-link" data-open="dlg-nova" title="Cola o link do Azure; o Claude lê o work item, investiga e segue o fluxo">+ Nova Task</button>
       <button type="button" class="hdr-btn review-btn time-only" data-open="dlg-review" title="Cola os links de PR; o Claude revisa usando a delegada como referência">Revisar PRs</button>
       <details class="menu time-only">
         <summary class="hdr-btn" aria-label="Ações do time">Time <span class="count" id="time-count" hidden></span> <svg class="chev" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></summary>
@@ -104,6 +104,15 @@
     <div class="drawer-body" id="drawer-body"></div>
   </div>
 </aside>
+
+<dialog class="tm-dialog" id="dlg-nova">
+  <h2>Nova Task</h2>
+  <p class="hint">Cola o link do work item. O Claude lê no Azure (e o parent), confirma com você, descobre o repositório e segue: <b>Bug</b> investiga e confirma a causa com SQL; <b>feature</b> lê as REQs, investiga o código real e monta o plano.</p>
+  <label for="nt-azure">Link do Azure DevOps</label>
+  <input type="text" id="nt-azure" placeholder="https://dev.azure.com/.../_workitems/edit/12345" autocomplete="off">
+  <p class="warn" id="nt-warn"></p>
+  <div class="tm-actions"><button type="button" class="btn btn-ghost" data-close>Cancelar</button><a class="hdr-btn claude-btn" id="nt-launch" href="#">Abrir Claude</a></div>
+</dialog>
 
 <dialog class="tm-dialog" id="dlg-analisar">
   <h2>Analisar tasks para delegar</h2>

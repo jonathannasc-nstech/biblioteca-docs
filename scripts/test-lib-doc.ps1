@@ -57,9 +57,23 @@ $p3 = Parse-Frontmatter $doc3
 Assert ($null -ne $p3) 'doc3: parse nao deve retornar null'
 Assert ($p3.Meta['function'] -eq 'Algo com : dois pontos no meio') 'doc3: valor com ":" embutido deve ficar intacto'
 
+# 5. Get-OpenChecklistCount: conta so' `- [ ]` da secao pedida (o sweep de PR
+# nao fecha task com pendencia aberta).
+$body5 = "# T`n`n## Status atual`n`n- [ ] nao conta`n`n## O que falta`n`n- [ ] merge da docs`n- [x] feito`n- item sem caixa`n`n## Plano`n`n- [ ] tambem nao conta`n"
+Assert ((Get-OpenChecklistCount $body5 'O que falta') -eq 1) 'doc5: O que falta deve ter 1 item aberto'
+Assert ((Get-OpenChecklistCount $body5 'Inexistente') -eq 0) 'doc5: secao inexistente = 0'
+
+# 6. Strip-GeneratedParts remove blocos antigos e o "Documentos relacionados"
+# com abertura perdida, sem tocar no resto.
+$body6 = "# T`n`n<!-- badge:auto -->`nx`n<!-- /badge:auto -->`n`n## O que falta`n`n- a`n`n## Documentos relacionados`n- ``reqs/x.md```n<!-- /related:auto -->`n`n<!-- related:auto -->`n## Documentos relacionados`n- ``reqs/x.md```n<!-- /related:auto -->`n"
+$s6 = Strip-GeneratedParts $body6
+Assert ($s6 -notmatch 'auto -->') 'doc6: nenhum marcador auto deve sobrar'
+Assert ($s6 -notmatch 'Documentos relacionados') 'doc6: bloco related (inclusive o orfao) deve sair'
+Assert ($s6 -match '## O que falta\s+- a') 'doc6: conteudo real deve ficar'
+
 if ($failures.Count -gt 0) {
     Write-Host "test-lib-doc: $($failures.Count) falha(s):" -ForegroundColor Red
     foreach ($f in $failures) { Write-Host "  - $f" -ForegroundColor Red }
     exit 1
 }
-Write-Host 'test-lib-doc: ok (4 casos).'
+Write-Host 'test-lib-doc: ok (6 casos).'

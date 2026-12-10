@@ -612,8 +612,8 @@
   // Abrir Claude no repositório escolhido ("Biblioteca" = raiz da própria Biblioteca)
   $('#quick-open-btn').addEventListener('click', function () {
     var repo = repoIn.value.trim();
-    var base = B.config.reposBasePath;
-    var dir = repo.toLowerCase() === 'biblioteca' ? B.config.libRoot : (repo ? base + '\\' + repo : base);
+    var base = B.config.reposBasePath || B.config.libRoot;
+    var dir =repo.toLowerCase() === 'biblioteca' ? B.config.libRoot : (repo ? base + '\\' + repo : base);
     launch(this, 'powershell -NoProfile -Command "cd \'' + dir + '\'; claude"');
   });
 
@@ -649,6 +649,23 @@
       setTimeout(function () { var d = btn.closest('dialog'); if (d) { d.close(); } }, 400);
     });
   }
+  // Nova Task: só o link do Azure, prompt fixo. Abre na pasta geral de repos
+  // (o Claude descobre o repo depois de ler o work item). Prompt em ASCII:
+  // o launch-command.vbs decodifica a URL byte a byte e quebraria acento.
+  wireLaunch('nt-launch', 'nt-warn', function () {
+    var azure = $('#nt-azure').value.trim();
+    if (!/^https?:\/\/\S+$/.test(azure) && !/^\d+$/.test(azure)) { return { error: 'Cole o link (ou o id) do work item.' }; }
+    var base = B.config.reposBasePath || B.config.libRoot;
+    var prompt = [
+      'Nova demanda - Azure: ' + azure + '. Biblioteca: ' + B.config.libRoot + '.',
+      '1) Leia o work item e o parent pelo MCP azure-devops, somente leitura (wit_work_item com $expand=relations; nunca wit_work_item_write/wit_work_item_comment_write/wit_work_item_link_write/wit_backlog). Mostre o link do work item (e do parent) e peca confirmacao objetiva (sim/nao) - so o link + a pergunta.',
+      '2) Confirmado: descubra o repositorio certo em ' + base + ' e mova-se (cd) pra ele. Grave o REQ (e o parent) em reqs/ na Biblioteca e use o arquivo salvo como fonte dali em diante, sem reconsultar o Azure.',
+      '3) Se for Bug: investigue a causa no codigo real e confirme com SQL (somente leitura) antes de propor a correcao. Se for feature/historia: leia as REQs, investigue o codigo real (o que ja existe e o que falta) e siga para montar o plano. Nos dois casos siga o fluxo de skills do CLAUDE.md (triagem, criar-task-code/plano-acao, documentacao pela controle-documentacao).',
+      '4) Ao gravar os docs, anexe uma entrada em ' + B.config.hubRoot + '\\historico-nova-task.md (cabecalho \'## {data/hora} - task {id|slug} ({repo})\' + bullets Azure/Parent/REQs confirmados/Docs gerados).'
+    ].join('\n\n');
+    return { cmd: claudeCmd(base, prompt) };
+  });
+  if (location.hash === '#nova-task') { $('#dlg-nova').showModal(); }
   wireLaunch('an-launch', 'an-warn', function () {
     var items = lines('an-links');
     if (!items.length) { return { error: 'Cole pelo menos uma task.' }; }
