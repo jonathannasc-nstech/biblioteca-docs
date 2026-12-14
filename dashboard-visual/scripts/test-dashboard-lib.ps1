@@ -26,6 +26,11 @@ Assert (@($signals.PRs).Count -eq 2) 'Get-Signals: deduplica o mesmo link de PR'
 Assert (@($signals.PRs) -contains 'https://github.com/org/repo/pull/12') 'Get-Signals: acha o link do 1o PR'
 Assert (@($signals.PRs) -contains 'https://github.com/org/repo2/pull/34') 'Get-Signals: acha o link do 2o PR'
 
+# PRs do frontmatter (desde 2026-12-10 o corpo nao tem mais o bloco IDs/PRs)
+$docFm = [PSCustomObject]@{ Type = 'task'; Body = 'sem link'; PrMerged = 'https://github.com/org/a/pull/1'; PrPending = 'https://github.com/org/b/pull/2'; PrRejected = '' }
+$signalsFm = Get-Signals @($docFm)
+Assert ((@($signalsFm.PRs) -join ' ') -eq 'https://github.com/org/a/pull/1 https://github.com/org/b/pull/2') 'Get-Signals: le pr_merged e pr_pending do frontmatter, nessa ordem'
+
 $signalsVazio = Get-Signals @([PSCustomObject]@{ Body = 'nada de PR aqui' })
 Assert (@($signalsVazio.PRs).Count -eq 0) 'Get-Signals: corpo sem link de PR retorna lista vazia'
 
@@ -99,4 +104,4 @@ if ($failures.Count -gt 0) {
     foreach ($f in $failures) { Write-Host "  - $f" -ForegroundColor Red }
     exit 1
 }
-Write-Host 'test-dashboard-lib: ok (23 casos).'
+Write-Host 'test-dashboard-lib: ok (24 casos).'

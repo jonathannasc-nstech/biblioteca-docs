@@ -6,35 +6,42 @@
 ![Local-first](https://img.shields.io/badge/local--first-100%25-2ea44f)
 ![Zero deps](https://img.shields.io/badge/depend%C3%AAncias-zero-6b5628)
 
-Spec, plano, teste e handover de cada task, num dashboard visual gerado a
-partir de Markdown puro versionado em Git. Sem banco, sem servidor, sem
+Estado, plano, testes e histórico de cada task, num dashboard visual gerado a
+partir de Markdown puro versionado em Git; quando precisar mandar para alguém, um PDF. Sem banco, sem servidor, sem
 build. O agente (Claude Code) escreve os documentos; você navega.
 
 > Telas com dados fictícios, só pra ilustrar.
 
 ## O dashboard
 
-Uma página HTML estática, salva nos favoritos do navegador.
+Uma página HTML estática, salva nos favoritos do navegador. Três abas
+(**Ativas**, **Time**, **Completas**), busca por task/repo/descrição e filtro
+por repositório; os dados se atualizam sozinhos a cada sync, sem recarregar.
 
-![Tasks ativas — card expandido com pendências, PRs por estado e comandos](docs/screenshots/dashboard-ativas.png)
+![Aba Ativas — um card por task, PRs resumidos, camadas e botões de ação](docs/screenshots/dashboard-ativas.png)
 
-- **Estado real do PR e do Azure DevOps** — verde aberto, roxo mergeado,
-  vermelho fechado (checado via `gh`).
-- **Pendências no card** — "aguardando"/"bloqueio" no doc aparece direto ali.
-- **Botões de ação** — retomar task ou reabrir pra QA abrem o terminal com
-  o comando pronto.
-
-![Tasks completas — grade compacta com busca](docs/screenshots/dashboard-completas.png)
-
-- Cards compactos, busca instantânea por task/repo/descrição, favoritos
-  fixados no topo.
-
-![Página de resumo — status, implementação, REQs, testes e tasks relacionadas](docs/screenshots/resumo-completo.png)
-
-- **Resumo por task** — o que foi implementado, qual REQ motivou, testes
-  feitos e links pros cards da mesma entrega em outros repos.
+- **Um card por task**, mesmo quando ela toca vários repos: PRs resumidos
+  numa pílula (aberto/mergeado/fechado, checado via `gh`) e o estado de
+  cada camada (migration, back, front, teste unitário, teste manual).
+- **Botões de ação** — "Retomar task" e "Reabrir p/ QA" abrem o terminal com
+  o comando pronto para o Claude.
 - **+ Nova Task** — formulário que abre o Claude já no repo certo, com o
-  prompt montado (e o REQ buscado no Azure DevOps, se o MCP estiver ligado).
+  prompt montado (e o card buscado no Azure DevOps, se o MCP estiver ligado).
+
+![Painel lateral — status, o que falta, implementado, REQs, PRs e documentos](docs/screenshots/dashboard-painel.png)
+
+- **Painel lateral** ao clicar no título: status atual, o que falta, o que
+  foi implementado, REQs, PRs, rodadas de QA e links para os documentos.
+
+![Aba Time — tasks delegadas por dev, com PRs e botão de revisar](docs/screenshots/dashboard-time.png)
+
+- **Time** (opcional) — tasks delegadas a outros devs, uma coluna por dev,
+  com o estágio de cada uma e o botão "Revisar PR" quando há PR aberto.
+
+![Aba Completas — tabela ordenável com paginação](docs/screenshots/dashboard-completas.png)
+
+- **Completas** — tabela ordenável e paginada, com as visões **Pendências**
+  (task encerrada com resumo atrasado) e **Arquivo** (`_archive/`).
 
 ## Começando
 
@@ -50,14 +57,18 @@ Uma página HTML estática, salva nos favoritos do navegador.
 
 > Setup não disparou sozinho? Peça: *"roda a skill biblioteca-setup"*.
 
-No dia a dia, peça ao Claude ("cria um task-code pra essa task") — a skill
+No dia a dia, peça ao Claude ("cria a task pra esse card") — a skill
 `controle-documentacao` escolhe template, pasta, frontmatter e roda o sync.
 
 ## Como funciona
 
-Cada task vira **um** `.md` em `tasks/` (status, plano, testes e review no mesmo
-arquivo), com o card original verbatim em `reqs/`. O `sync-all.ps1` lê tudo e
-regenera `INDEX.md`, `CATALOGO.md` e os dados do dashboard (`dashboard-visual/data.js`):
+Cada task vira dois arquivos em `tasks/`: o **estado** (`{card}-{slug}.md`, até 150
+linhas: status, o que falta, decisões, armadilhas, plano, resultado dos testes) e o
+**histórico** (`{card}-{slug}.historico.md`, só acréscimo: review, tabelas de teste,
+spec antiga). O agente retoma lendo só o estado. O card original fica verbatim em
+`reqs/`. Handover ou doc para outra pessoa não vira doc: vira PDF em `exportacoes/`.
+O `sync-all.ps1` lê tudo e regenera `INDEX.md` (ativas), `catalogo.jsonl` (um doc por
+linha, para busca) e os dados do dashboard (`dashboard-visual/data.js`):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/sync-all.ps1
@@ -73,7 +84,7 @@ Tipos, status, nomenclatura e estrutura completa:
 | `controle-documentacao` | Gate pra criar/editar qualquer doc (template, status, sync) |
 | `biblioteca-setup` | Cadastro guiado na primeira sessão |
 | `importar-historico-github` | Gera docs `tasks/` a partir dos seus PRs no GitHub |
-| `biblioteca-pdf-export` | Converte um doc em PDF no tema do dashboard (pra mandar pra PO/QA) |
+| `biblioteca-pdf-export` | PDF no tema do dashboard pra PO/QA/operação — substitui o handover |
 | `testes-manuais` | Monta e registra o roteiro de teste manual (API ou tela) no doc da task |
 | `mock-completo` | Garante que dado mockado pra teste local cubra o fluxo inteiro da task |
 | `delegar-task` | Analisa uma task, passa pra outro dev, acompanha PRs e registra o review (aba **Time**) |

@@ -37,38 +37,6 @@ $starIcon = '<svg class="star-icon" viewBox="0 0 24 24" width="17" height="17"><
 $bookIcon = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.8c1.6-.9 3.6-1.3 5.5-1.3 1.7 0 3.4.4 4.5 1v14c-1.1-.6-2.8-1-4.5-1-1.9 0-3.9.4-5.5 1.3V4.8z"/><path d="M22 4.8c-1.6-.9-3.6-1.3-5.5-1.3-1.7 0-3.4.4-4.5 1v14c1.1-.6 2.8-1 4.5-1 1.9 0 3.9.4 5.5 1.3V4.8z"/></svg>'
 $chevronIcon = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>'
 
-# Padrao unico de lancamento (biblioteca-cmd-run:) - injetado no <script> de
-# TODA pagina com botao que abre um cmd novo (dashboard.html, resumo/*.html,
-# nova-task.html), fonte unica em vez de 3 copias que podiam divergir (foi
-# assim que o header "Abrir Claude" ficou com preventDefault+location.href
-# enquanto os outros usavam <a href> real - bug de janela dupla, 2026-09-01).
-# href sempre atualizado ANTES do clique nativo seguir - nunca
-# preventDefault + location.href de novo pra reabrir um protocolo
-# customizado (dispara o handler do SO 2x em alguns navegadores). Clipboard
-# e' so fallback assincrono pra maquina sem o protocolo registrado, nao
-# bloqueia a navegacao.
-$launchButtonJs = @'
-function biblLaunch(el, cmd) {
-  el.setAttribute('href', 'biblioteca-cmd-run:' + encodeURIComponent(cmd));
-  function fallback() {
-    var ta = document.createElement('textarea');
-    ta.value = cmd;
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand('copy'); } catch (e) {}
-    document.body.removeChild(ta);
-  }
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(cmd).catch(fallback);
-  } else {
-    fallback();
-  }
-  var original = el.textContent;
-  el.textContent = 'Abrindo...';
-  setTimeout(function () { el.textContent = original; }, 1500);
-}
-'@
-
 # Tokens de cor + reset base - identicos nas 6 paginas geradas (dashboard,
 # resumo, paleta, archive, nova-task, pendencias). Cada pagina pode somar
 # um `:root { --token-extra: ...; }` proprio logo depois deste bloco pra
@@ -286,6 +254,7 @@ foreach ($d in $parsedDocs) {
         PrPending  = Clean-Field $p.Meta['pr_pending']
         PrMerged   = Clean-Field $p.Meta['pr_merged']
         PrRejected = Clean-Field $p.Meta['pr_rejected']
+        Ids        = Clean-Field $p.Meta['ids']
         # so' docs `delegada` (pagina time.html) usam estes - vazio nos demais
         Dev         = Clean-Field $p.Meta['dev']
         Dificuldade = Clean-Field $p.Meta['dificuldade']
@@ -327,7 +296,6 @@ $knownRepos = @($knownRepos | Where-Object { $_ -match '^[A-Za-z0-9][A-Za-z0-9._
 # lista (nao passa por Get-RepoSortKey) pra abrir o Claude direto nela pelo
 # seletor "Abrir Claude" - ver caso especial de path em __LIB_ROOT_PATH__.
 $knownRepos = @('Biblioteca') + @($knownRepos | Where-Object { $_ -ne 'Biblioteca' })
-$knownReposOptionsHtml = ($knownRepos | ForEach-Object { "<option value=`"$(Esc $_)`">" }) -join "`n"
 
 # Regex de link de PR no corpo - mesma usada pelo Get-Signals (linha ~38),
 # reaproveitada aqui pro backfill de estado (cor do pill).
@@ -392,14 +360,19 @@ if ($pending.Count -gt 0) {
             $doc.PrRejected = $meta['pr_rejected']
         }
 
-        $note = $null
         if ($stillPending.Count -eq 0) {
             $meta.Remove('pr_pending')
             $doc.PrPending = ''
             # archived/superseded = doc ja saiu de cena (ex.: delegada que o
             # TechLead assumiu): registra pr_merged, mas nunca reabre o status
             # (bug real, 2026-10-02: delegada 111202 archived virou completed).
-            if ($newlyRejected.Count -eq 0 -and $meta['status'] -notin @('archived', 'superseded')) {
+            # `- [ ]` aberto em "O que falta" = ainda tem trabalho fora dos PRs
+            # conhecidos (bug real, 2026-12-10: 114129 fechada com o PR da docs
+            # aberto) - so' registra o merge e avisa.
+            $openItems = Get-OpenChecklistCount $body 'O que falta'
+            if ($openItems -gt 0) {
+                Write-Host "dashboard: PRs mergeados, mas $($doc.Path.Substring($root.Length + 1)) tem $openItems item(ns) aberto(s) em 'O que falta' - status mantido." -ForegroundColor Yellow
+            } elseif ($newlyRejected.Count -eq 0 -and $meta['status'] -notin @('archived', 'superseded')) {
                 # Todas as URLs mergearam, nenhuma rejeitada - so' ENTAO
                 # fecha a task. Se sobrou alguma rejeitada junto das
                 # mergeadas, e' estado misto - nao flipa status sozinho,
@@ -407,19 +380,10 @@ if ($pending.Count -gt 0) {
                 # decide o que fazer e' o usuario).
                 $meta['status'] = 'completed'
                 $doc.Status = 'completed'
-                $note = 'Mergeado em `develop`/`production` (deteccao automatica) - sem pendencia de codigo, so ajustes se vier retorno de QA.'
             }
         } else {
             $meta['pr_pending'] = ($stillPending -join ' ')
             $doc.PrPending = $meta['pr_pending']
-        }
-
-        if ($note -and $body -notmatch '(?:Mergeado em|PR fechado sem merge)') {
-            if ($body -match '(?m)^# .*$') {
-                $m = [regex]::Match($body, '(?m)^# .*$')
-                $insertAt = $m.Index + $m.Length
-                $body = $body.Substring(0, $insertAt) + "`n`n**Status:** $note" + $body.Substring($insertAt)
-            }
         }
 
         [IO.File]::WriteAllText($doc.Path, (Serialize-Frontmatter $meta) + $body)
@@ -652,7 +616,8 @@ function Convert-SectionHtml([string]$text) {
     foreach ($line in $lines) {
         $t = $line.Trim()
         if (-not $t) { Flush-ListItem; Flush-Para; continue }
-        $isBullet = $t -match '^[-*]\s+(.*)'
+        # `- [ ] item` (checklist de "O que falta") aparece igual a um bullet comum
+        $isBullet = $t -match '^[-*]\s+(?:\[[ xX]\]\s+)?(.*)'
         if ($isBullet) {
             Flush-Para
             Flush-ListItem
@@ -968,7 +933,7 @@ function Get-TeamsText([PSCustomObject]$card, $sections) {
         $out = @()
         foreach ($t in $items) {
             $t = $t -replace 'https?://\S+', '' -replace '\brun \d+', '' -replace '\b(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b', '' -replace '[`*>]', '' -replace '#{2,}\s*', ''
-            $t = ($t -replace '^\s*(?:[-*]|\d+\.)\s+', '' -replace '\s{2,}', ' ' -replace '\s+([,.;)])', '$1').Trim(' ', ':', '-', ',')
+            $t = ($t -replace '^\s*(?:[-*]|\d+\.)\s+(?:\[[ xX]\]\s+)?', '' -replace '\s{2,}', ' ' -replace '\s+([,.;)])', '$1').Trim(' ', ':', '-', ',')
             if ($t.Length -lt 4) { continue }
             $out += $t
             if ($out.Count -ge $max) { break }
@@ -1155,268 +1120,6 @@ function Get-ArchiveData() {
         }
         [ordered]@{ name = $_.Name; desc = $desc; url = 'file:///' + ($_.FullName -replace '\\', '/') }
     })
-}
-
-# Formulario de criacao de task - dump completo (nao pergunta parcial por
-# chat): usuario preenche link(s) do Azure, repo e a demanda em texto livre,
-# a pagina monta um comando que abre o Claude DIRETO na pasta do repo
-# escolhido, com um prompt auto-suficiente (sem skill dedicada - o texto
-# ja inclui as instrucoes de busca/confirmacao/historico, e o gate global
-# do CLAUDE.md do usuario dispara sozinho, igual qualquer demanda digitada
-# nesse repo). Estatica (sem backend) - so compoe o texto, quem processa
-# e' o agente depois que a sessao abre. Reaproveita o mesmo mecanismo de
-# lancamento do biblioteca-cmd-run: (Get-LaunchUri) + copia pro clipboard como
-# fallback, igual todo outro botao de acao.
-function Build-NovaTaskHtml() {
-    # $reposBasePathJs/$libRootJs vem do escopo do script (calculados antes
-    # desta funcao ser chamada, perto do fim do arquivo) - mesmo padrao de
-    # closure que as outras Build-*Html usam pra $hubRoot/$faviconLink etc.
-    # Nunca citar outra variavel do script num comentario dentro do here-
-    # string abaixo: ele interpola, e um nome de variavel em comentario JS
-    # despeja o conteudo dela na pagina (ja aconteceu - o JS inteiro do
-    # dashboard foi parar dentro do nova-task.html).
-    $hubRootJs = $hubRoot.Replace('\', '\\')
-    $ntReposBaseJs = if ($reposBasePathJs) { $reposBasePathJs } else { $libRootJs }
-
-    return @"
-<!doctype html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-$faviconLink
-<title>Biblioteca - Nova Task</title>
-<style>
-$sharedCss
-  :root {
-    --azure-bg: #1f2a33; --azure-text: #7fa8c2; --azure-border: #3d5566;
-    --claude-bg: #2e1f16; --claude-border: #a85a35; --claude-bright: #d97757;
-  }
-  html, body { height: 100%; }
-  body {
-    background: var(--bg); color: var(--text); max-width: 1400px;
-    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-    margin: 0 auto; padding: 20px 32px 24px; display: flex; flex-direction: column;
-  }
-  .back { color: var(--text-dim); text-decoration: none; font-size: 0.82rem; flex-shrink: 0; }
-  .back:hover { color: var(--gold-bright); }
-  h1 { font-size: 1.3rem; margin: 10px 0 4px; color: #fff; flex-shrink: 0; }
-  .sub { color: var(--text-faint); font-size: 0.85rem; margin: 0 0 16px; flex-shrink: 0; }
-  /* grid-template-rows: minmax(0,1fr) - forca a linha unica a ocupar toda
-     a altura restante do container (que ja e' definida, vem do flex:1 do
-     body) em vez de depender do "auto" calculado a partir do conteudo -
-     "auto" mediu a coluna esquerda mais alta que a direita mesmo crescida,
-     deixando vao vazio antes do botao. */
-  .nt-grid {
-    display: grid; grid-template-columns: 1.1fr 1fr; grid-template-rows: minmax(0, 1fr);
-    gap: 20px; align-items: stretch; flex: 1 1 auto; min-height: 0;
-  }
-  /* height:100% (nao so' o stretch implicito do grid) - sem isso o
-     flex-grow dos filhos (a secao do prompt/demanda) nao enxerga uma
-     altura definida pra crescer contra, e vira um vao vazio embaixo em
-     vez de esticar a caixa. */
-  .nt-col-main, .nt-col-side { display: flex; flex-direction: column; min-height: 0; height: 100%; }
-  .nt-desc-section { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-  .nt-desc-section textarea { flex: 1 1 auto; min-height: 200px; }
-  .nt-prompt-section { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
-  .nt-prompt-section textarea { flex: 1 1 auto; min-height: 200px; }
-  /* position:fixed, ancorado na borda da janela (nao da caixa) - usa o
-     vao vazio a direita do conteudo quando a janela e' mais larga que o
-     max-width do body, que e' o espaco livre que sobra do lado. */
-  .nt-rail {
-    position: fixed; right: 24px; bottom: 24px;
-    display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
-    max-width: 220px;
-  }
-  @media (max-width: 980px) {
-    html, body { height: auto; }
-    body { display: block; }
-    .nt-grid { grid-template-columns: 1fr; }
-    .nt-col-main, .nt-col-side { height: auto; }
-    .nt-rail { position: static; max-width: none; margin-top: 14px; }
-  }
-  .nt-section {
-    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 10px;
-    padding: 14px 16px; margin: 0 0 14px;
-  }
-  .nt-section h2 {
-    font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.06em;
-    color: var(--gold-bright); margin: 0 0 10px; display: flex; align-items: center; gap: 6px;
-  }
-  .nt-azure { border-color: var(--azure-border); }
-  .nt-azure h2 { color: var(--azure-text); }
-  label { display: block; font-size: 0.8rem; color: var(--text-dim); margin: 12px 0 6px; }
-  label:first-of-type { margin-top: 0; }
-  label.req::after { content: " *"; color: var(--gold-bright); }
-  label.nt-optional { font-size: 0.72rem; color: var(--text-faint); }
-  input[type="text"], textarea {
-    width: 100%; background: #262931; border: 1px solid var(--card-border);
-    color: var(--text); border-radius: 8px; padding: 8px 12px; font-size: 0.88rem;
-    font-family: inherit;
-  }
-  textarea { resize: vertical; }
-  input[type="text"]:focus-visible, textarea:focus-visible { border-color: var(--gold); }
-  #nt-desc { min-height: 140px; }
-  .hint { color: var(--text-faint); font-size: 0.76rem; margin: 6px 0 0; }
-  .hint code { font-family: ui-monospace, "SF Mono", monospace; color: var(--gold-bright); }
-  .hint a { color: var(--gold-bright); }
-  .warn { color: #c98a7a; font-size: 0.8rem; min-height: 1.1em; margin: 10px 0; }
-  #nt-prompt { min-height: 150px; font-size: 0.85rem; line-height: 1.4; }
-  details { margin-top: 10px; }
-  details summary { color: var(--text-dim); font-size: 0.76rem; cursor: pointer; }
-  details summary:hover { color: var(--gold-bright); }
-  #nt-output {
-    margin-top: 8px; min-height: 80px; font-family: ui-monospace, "SF Mono", monospace;
-    font-size: 0.74rem; color: var(--text-dim);
-  }
-  .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
-  .claude-btn {
-    background: var(--claude-bg); color: var(--claude-bright); border: 1px solid var(--claude-border);
-    border-radius: 8px; padding: 10px 20px; font-size: 0.9rem; font-weight: 600; cursor: pointer;
-    display: inline-block; text-decoration: none;
-  }
-  .claude-btn:hover { filter: brightness(1.2); }
-</style>
-</head>
-<body>
-<a class="back" href="dashboard.html">&larr; Voltar ao dashboard</a>
-<h1>Nova Task</h1>
-<p class="sub">Preenche os campos - o prompt se monta sozinho na caixa ao lado, pode ajustar antes de abrir. "Abrir Claude" ja copia e abre direto, sem precisar colar - na pasta do repositorio (ou na pasta geral, se ainda nao souber qual repo).</p>
-
-<div class="nt-grid">
-  <div class="nt-col-main">
-    <section class="nt-section nt-azure">
-      <h2>$linkIcon Origem (Azure DevOps)</h2>
-      <label class="nt-optional" for="nt-azure">Link do work item (opcional)</label>
-      <input type="text" id="nt-azure" placeholder="https://dev.azure.com/.../_workitems/edit/12345" autocomplete="off">
-      <label class="nt-optional" for="nt-parent">Link do item pai (opcional)</label>
-      <input type="text" id="nt-parent" placeholder="https://dev.azure.com/.../_workitems/edit/12000" autocomplete="off">
-      <p class="hint">Pode deixar em branco - o Claude acha o parent sozinho via MCP do Azure DevOps, se estiver conectado.</p>
-    </section>
-
-    <section class="nt-section">
-      <h2>Repositorio</h2>
-      <label class="nt-optional" for="nt-repo">Repositorio (opcional)</label>
-      <input type="text" id="nt-repo" list="nt-repos" placeholder="meu-app-frontend" autocomplete="off">
-      <datalist id="nt-repos">
-$knownReposOptionsHtml
-      </datalist>
-      <p class="hint" id="nt-path-hint"></p>
-      <p class="hint">Pode deixar em branco - abre na pasta geral de repositorios e o Claude descobre qual usar depois de ler o work item no Azure DevOps.</p>
-    </section>
-
-    <section class="nt-section nt-desc-section">
-      <h2>Demanda</h2>
-      <label class="req" for="nt-desc">O que precisa ser feito</label>
-      <textarea id="nt-desc" placeholder="Contexto, aceite, qualquer coisa relevante - sem limite de linhas."></textarea>
-    </section>
-  </div>
-
-  <div class="nt-col-side">
-    <section class="nt-section nt-prompt-section">
-      <h2>Prompt (isso vai ser enviado pro Claude)</h2>
-      <textarea id="nt-prompt" placeholder="Preencha os campos ao lado - o prompt aparece aqui sozinho."></textarea>
-      <details>
-        <summary>Comando bruto (powershell)</summary>
-        <textarea id="nt-output" readonly placeholder="Aparece depois de clicar em Abrir Claude."></textarea>
-      </details>
-    </section>
-  </div>
-</div>
-
-<div class="nt-rail">
-  <p class="warn" id="nt-warn"></p>
-  <div class="actions">
-    <a class="claude-btn" id="nt-launch" href="#">Abrir Claude</a>
-  </div>
-</div>
-
-<script>
-$launchButtonJs
-var azureEl = document.getElementById('nt-azure');
-var parentEl = document.getElementById('nt-parent');
-var repoEl = document.getElementById('nt-repo');
-var descEl = document.getElementById('nt-desc');
-var promptEl = document.getElementById('nt-prompt');
-var pathHint = document.getElementById('nt-path-hint');
-var warn = document.getElementById('nt-warn');
-var rawOutput = document.getElementById('nt-output');
-var launch = document.getElementById('nt-launch');
-var reposBase = '$ntReposBaseJs';
-
-// Sem skill dedicada - o prompt e' auto-suficiente: abre direto no repo e
-// manda seguir o fluxo de skills do CLAUDE.md do proprio usuario (seja
-// qual for). As instrucoes de busca/confirmacao/historico vao dentro do
-// proprio texto, nao numa skill separada. Confirmacao do Azure e' objetiva
-// (link + sim/nao), nao um paragrafo aberto - e so acontece 1x, depois o
-// REQ salvo vira a fonte.
-function buildPromptText() {
-  var azure = azureEl.value.trim();
-  var parent = parentEl.value.trim();
-  var repo = repoEl.value.trim();
-  var desc = descEl.value.trim();
-  if (!azure && !repo && !desc) { return ''; }
-  var parts = [];
-  parts.push('Nova demanda - Azure: ' + (azure || '(nao informado)') + (parent ? ' (parent: ' + parent + ')' : '') + '.');
-  if (repo) {
-    parts.push('Repo: ' + repo + '. Se esta pasta nao for exatamente esse repositorio, mova-se (cd) pra pasta correta antes de seguir.');
-  } else {
-    parts.push('Repo: nao informado - abriu na pasta geral de repositorios (' + reposBase + '). Depois de ler o work item (e o parent) via MCP azure-devops, descubra qual repositorio corresponde e mova-se (cd) pra pasta dele (' + reposBase + '\\<repo>) antes de gravar qualquer doc.');
-  }
-  parts.push('Descricao: ' + (desc || '(nao informado)'));
-  parts.push('Antes de gravar qualquer doc: busque REQ/parent via MCP azure-devops se estiver conectado (ferramenta wit_work_item, `$expand=relations pra achar o parent - nunca wit_work_item_write/wit_work_item_comment_write/wit_work_item_link_write/wit_backlog). Mostre o link do work item (e do parent, se achar) e peca uma confirmacao objetiva (sim/nao) se e esse mesmo - nao descreva tudo em texto solto, so o link + a pergunta.');
-  parts.push('So depois da confirmacao, grave o REQ (e o parent, se houver) em reqs/ na Biblioteca ($libRootJs) e siga o fluxo de skills do seu CLAUDE.md pra demanda nova (documentacao pela skill controle-documentacao). A partir dai, use o arquivo salvo como fonte - nao reconsulte o Azure ao vivo de novo pra essa mesma task.');
-  parts.push('Ao terminar de gravar os docs (task-code/reqs/resumo), anexe uma entrada em ' + '$hubRootJs' + '\\historico-nova-task.md (cabecalho \'## {data/hora} - task {id|slug} ({repo})\' + bullets Azure/Parent/REQs confirmados/Docs gerados) antes de considerar concluido.');
-  return parts.join('\n\n');
-}
-
-// "Biblioteca" nao mora em reposBasePath (e' a raiz do proprio repo) -
-// mesmo caso especial do seletor "Abrir Claude" do header. Repo em branco
-// cai solto na pasta que contem todos os repos.
-function getTargetPath(repo) {
-  if (repo.toLowerCase() === 'biblioteca') { return '$libRootJs'; }
-  return repo ? (reposBase + '\\' + repo) : reposBase;
-}
-
-function updatePathHint() {
-  var repo = repoEl.value.trim();
-  pathHint.textContent = 'Vai abrir em: ' + (repo ? getTargetPath(repo) : (reposBase + ' (pasta geral - repositorio a definir)'));
-}
-
-// Sem trava de "edicao manual" - o prompt sempre reflete os campos ao
-// lado. Editar a caixa do prompt direto ainda funciona (o comando final
-// usa o texto dela), so' que qualquer mudanca nos campos reescreve por
-// cima - simples e previsivel.
-function regeneratePrompt() {
-  promptEl.value = buildPromptText();
-}
-
-[azureEl, parentEl, repoEl, descEl].forEach(function (el) {
-  el.addEventListener('input', function () {
-    regeneratePrompt();
-    updatePathHint();
-  });
-});
-
-launch.addEventListener('click', function (e) {
-  var repo = repoEl.value.trim();
-  var desc = descEl.value.trim();
-  if (!desc) {
-    e.preventDefault();
-    warn.textContent = 'Preencha ao menos a descricao.';
-    return;
-  }
-  warn.textContent = '';
-  var promptOneLine = promptEl.value.trim().replace(/\r\n|\r|\n/g, '\\n').replace(/"/g, "'");
-  var escapedPhrase = promptOneLine.replace(/'/g, "''");
-  var cmd = 'powershell -NoProfile -Command "cd \'' + getTargetPath(repo) + '\'; claude \'' + escapedPhrase + '\'"';
-
-  rawOutput.value = cmd;
-  biblLaunch(launch, cmd);
-});
-</script>
-</body>
-</html>
-"@
 }
 
 # Pagina Time (time.html) - tasks delegadas pra outros devs do time, uma
@@ -1666,11 +1369,9 @@ if ($timeEnabled) {
     # favorito/link antigo nao quebrar.
     [System.IO.File]::WriteAllText((Join-Path $hubRoot 'time.html'), '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=dashboard.html#time"><title>Time</title><a href="dashboard.html#time">Time agora fica no dashboard</a>')
 }
-# nova-task.html regenerado a cada sync, igual as outras paginas - o
-# layout ajustado a mao mora em Build-NovaTaskHtml, e repos/paths vem do
-# config (antes so' era criado 1x e congelava o path de quem gerou
-# primeiro - foi assim que o template publico saiu com path pessoal).
-[System.IO.File]::WriteAllText((Join-Path $hubRoot 'nova-task.html'), (Build-NovaTaskHtml))
+# Nova Task virou dialogo do dashboard (#dlg-nova, montado no app.js com os
+# paths de data.js) - o arquivo so' redireciona, pra favorito/link antigo.
+[System.IO.File]::WriteAllText((Join-Path $hubRoot 'nova-task.html'), '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=dashboard.html#nova-task"><title>Nova Task</title><a href="dashboard.html#nova-task">Nova Task agora fica no dashboard</a>')
 
 # Historico de criacao de tasks (o proprio agente anexa as entradas,
 # seguindo a instrucao embutida no prompt de nova-task.html - sem skill
@@ -1679,7 +1380,7 @@ if ($timeEnabled) {
 # sobrescreve conteudo.
 $historicoPath = Join-Path $hubRoot 'historico-nova-task.md'
 if (-not (Test-Path $historicoPath)) {
-    [System.IO.File]::WriteAllText($historicoPath, "# Historico de criacao de tasks`n`nEntradas anexadas pelo agente (instrucao embutida no prompt de nova-task.html) a cada task criada - append-only, nao editar a mao.`n")
+    [System.IO.File]::WriteAllText($historicoPath, "# Historico de criacao de tasks`n`nEntradas anexadas pelo agente (instrucao embutida no prompt do Nova Task) a cada task criada - append-only, nao editar a mao.`n")
 }
 
 Write-Output "dashboard: $($cards.Count) tasks ($($activeCards.Count) ativas, $($doneCards.Count) completas) -> data.js"

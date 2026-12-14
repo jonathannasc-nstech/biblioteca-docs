@@ -23,6 +23,15 @@ function Esc([string]$s) {
 function Get-Signals($docs, $task) {
     $prLinks = New-Object System.Collections.Generic.List[string]
     foreach ($d in $docs) {
+        # PRs do frontmatter primeiro (merged, pending, rejected - mesma ordem
+        # do antigo bloco "IDs/PRs" que o sync gravava no topo do corpo e que
+        # era a fonte destes links ate 2026-12-10); depois os links soltos no corpo.
+        # So' onde aquele bloco existia (type task ou doc com ids:): doc antigo
+        # (resumo/testes) nunca mostrou os pr_* dele como pilula.
+        $fmPrs = if ($d.Type -eq 'task' -or $d.Ids) { "$($d.PrMerged) $($d.PrPending) $($d.PrRejected)" } else { '' }
+        foreach ($m in [regex]::Matches($fmPrs, 'https?://github\.com/[^/\s]+/[^/\s]+/pull/\d+')) {
+            if (-not $prLinks.Contains($m.Value)) { $prLinks.Add($m.Value) }
+        }
         foreach ($m in [regex]::Matches($d.Body, 'https?://github\.com/\S*?/pull/\d+')) {
             if ($task -and $task -match '^\d+$') {
                 $precedingStart = [Math]::Max(0, $m.Index - 80)
@@ -47,6 +56,13 @@ function Get-Signals($docs, $task) {
 # continua funcionando.
 function Get-LaunchUri([string]$cmdText) {
     return 'biblioteca-cmd-run:' + [Uri]::EscapeDataString($cmdText)
+}
+
+# Comando que abre o Claude em $dir com $phrase (botao "Revisar PRs" da
+# delegada). Sumiu no refactor do dashboard v2 e a chamada ficou orfa.
+function Get-ClaudeCmd([string]$dir, [string]$phrase) {
+    $safe = $phrase.Replace('"', "'").Replace("'", "''")
+    return "powershell -NoProfile -Command `"cd '$($dir.Replace("'", "''"))'; claude '$safe'`""
 }
 
 function Get-CardCommands([PSCustomObject]$card) {

@@ -65,7 +65,7 @@ ls reqs/{id}-*                                         # REQ já salvo?
 
 Já existe delegada ativa pra essa task → mostrar e perguntar se é
 reatribuição ou nova rodada, nunca criar segunda delegada da mesma task.
-`tasks/` (ou `resumo/` antigo) de task parecida é ouro pra "Causa provável" — citar.
+`tasks/` (estado; `.historico.md` só se precisar) ou `resumo/` antigo de task parecida é ouro pra "Causa provável" — citar.
 
 ### 3. Investigação de código (sem tocar no repo)
 

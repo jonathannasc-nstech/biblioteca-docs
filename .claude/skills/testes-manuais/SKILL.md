@@ -27,10 +27,11 @@ description: >-
    ter o roteiro pronto mentalmente nao conta como "exibido".
 2. Usuario executa (ambiente local ou o combinado) e reporta o resultado de
    cada item.
-3. Atualizar a secao `## Testes manuais` do `tasks/{card}-{slug}.md` da task
-   (task antiga: o doc em `testes/`) via `controle-documentacao` — grava o
-   resultado ja confirmado, nao a lista do que testar.
-4. Rodar `scripts/sync-all.ps1` da Biblioteca.
+3. Via `controle-documentacao`: resultado ja confirmado em poucas linhas na secao
+   `## Testes manuais` do `tasks/{card}-{slug}.md` (o dashboard le "pendente"/"falhou");
+   a tabela completa vai em `## Testes` do `tasks/{card}-{slug}.historico.md`.
+   Task antiga: o doc em `testes/`.
+4. Rodar `scripts/sync-all.ps1` da Biblioteca (marco: resultado registrado).
 5. Commit/entrega so' depois que o usuario confirmar que os testes manuais
    passaram (se o seu fluxo tiver esse gate). Testes OK + usuario fecha a
    entrega → `status: completed` (gatilho do `controle-documentacao`).

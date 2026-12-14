@@ -5,79 +5,69 @@ repo: geral
 task: general
 function: Regras da Biblioteca
 cluster: Regras da Biblioteca
-updated: 2026-11-17
+updated: 2026-12-10
 author: —
 ---
 # Regras da Biblioteca
 
-Referência humana, condensada. Agentes seguem a versão operacional em
+Resumo humano. Agentes seguem a versão operacional em
 `.claude/skills/controle-documentacao/SKILL.md`.
 
-**Local:** raiz deste repo
-**Índice:** [`INDEX.md`](INDEX.md) (tasks em andamento, gerado — não editar)
-**Catálogo:** [`CATALOGO.md`](CATALOGO.md) (histórico completo, gerado — não editar)
-**Sync:** `scripts/sync-all.ps1`
+A Biblioteca é a memória entre agentes: o leitor principal é o agente que retoma a task.
+Para pessoa, o dashboard (`dashboard-visual/dashboard.html`) ou um PDF pedido sob
+demanda (`exportacoes/`, skill `biblioteca-pdf-export`).
 
----
+## Formato (desde 2026-12-10): estado + histórico
 
-## Formato: um arquivo por task
+| Arquivo | Guarda | Regra |
+|---|---|---|
+| `tasks/{card}-{slug}.md` | Status atual, O que falta (checklist), Decisões vigentes, Armadilhas, plano vigente, resultado dos testes, Ajustes QA, o que foi implementado | Até 150 linhas, reescrito a cada toque |
+| `tasks/{card}-{slug}.historico.md` | Review, tabelas de teste, rodadas, spec e plano antigos, decisão substituída | Sem frontmatter, só acréscimo |
 
-Task nova = **um** `tasks/{card}-{slug}.md` (template [`_templates/task.md`](_templates/task.md)),
-cobrindo todos os repos. Ele reúne status, o que falta, plano, testes, o que foi
-implementado e review — um status só, sem divergência entre documentos.
-
-Os tipos antigos (`task-code`, `task-planning`, `testes`, `resumo`) continuam lidos pelo
-dashboard, para quem já tem histórico neles.
+Templates: `_templates/task.md`, `_templates/task.historico.md`, `_templates/delegada.md`.
 
 ## Estrutura
 
 ```
 Biblioteca/
-├── INDEX.md / CATALOGO.md       # gerados
-├── 01-regras-biblioteca.md
-├── tasks/                        # um doc por card
-├── reqs/                         # card/item técnico/parent verbatim (sem frontmatter)
-├── handover-tecnico/             # módulo, playbook, contrato — público externo
-├── delegadas/                    # task de outro dev do time (aba Time)
-├── progresso/                    # rascunho sobrescrito, fora do sync
-├── planos/                       # backup automático de planos (hook)
-├── exportacoes/                  # PDF/imagem para quem não é técnico
-├── _templates/  _archive/  scripts/  dashboard-visual/
+├── INDEX.md                 # ativas (gerado)
+├── catalogo.jsonl           # todos os docs, um por linha, para grep (gerado)
+├── tasks/                   # estado + histórico por card
+├── reqs/                    # pedido/card verbatim, índice de critérios no topo
+├── delegadas/               # task de outro dev (aba Time; criada na primeira delegação)
+├── exportacoes/             # PDF/imagem para pessoa (sem frontmatter)
+├── _templates/  _archive/
+├── scripts/                 # sync, lint, índice, PRs
+└── dashboard-visual/        # dashboard.html + assets + build-dashboard.ps1
 ```
 
-## IDs
+## IDs e PRs
 
 | Onde | O quê |
 |---|---|
-| `task:` | **Card âncora** — o item que o produto conhece. Único ID usado em comunicação |
-| `ids:` | Demais itens por papel, numa linha: `qa=1235 relacionado=1230 tc-back=1240` |
-| `pr_pending` / `pr_merged` / `pr_rejected` | URLs completas dos PRs; o sweep do sync atualiza o estado e fecha a task quando todos mergeiam |
+| `task:` | Card âncora, o work item que o PO conhece. Único ID em comunicação |
+| `ids:` | Demais work items por papel: `qa=118458 tc-back=118147 parent=115890` |
+| `pr_pending` / `pr_merged` / `pr_rejected` | URLs dos PRs. Registrar com `scripts/add-pr.ps1`; sem PR, sem linha |
 
-O sync gera no topo do doc o bloco **IDs/PRs** com links. No texto, citar o papel ("a task
-de QA", "o PR do back"). Notação quando o número for indispensável: `AZ 1234` (item do
-rastreador) e `meu-app-frontend#439` (PR). `#1234` solto é proibido (o lint avisa).
+No texto, citar o papel ("a Task QA"). Número indispensável: `AZ 118403` e `repo#558`.
 
 ## Status
 
-`draft` → `in_progress` → `completed` | `superseded` | `archived`. Doc ativo sem toque há
-mais de 14 dias aparece no INDEX como "parado há N dias".
-
-## Dashboard
-
-`dashboard-visual/dashboard.html` (abrir direto no navegador) lê `data.js`, gerado pelo
-`sync-all`. Abas Ativas / Time / Completas, painel lateral com o resumo da task e botão
-**Copiar texto pro Teams** (título, status e o que falta em texto puro).
-
-## Regra absoluta — nunca corpo completo no repo do projeto
-
-Só stub (`docs/`, ~5 linhas apontando para a Biblioteca) quando o YAML tiver `stub:`.
+`draft` → `in_progress` → `completed` | `superseded` | `archived`. O sweep do sync registra os
+PRs mergeados e fecha a task só quando não há `- [ ]` em `O que falta`. Ativo sem toque há mais
+de 14 dias aparece no INDEX como "parado há N dias".
 
 ## Automação
 
 | Script | Função |
 |--------|--------|
-| `sync-header.ps1` | YAML → badge, bloco IDs/PRs, metadados |
-| `lint-clusters.ps1` | Trava cluster divergente e resumo duplicado; avisa `related` quebrado e `#item` |
-| `build-index.ps1` | Gera `INDEX.md` + `CATALOGO.md` |
-| `dashboard-visual/scripts/build-dashboard.ps1` | Gera `data.js` do dashboard; sweep de PR |
-| `sync-all.ps1` | Roda os quatro em ordem — sempre depois de editar |
+| `sync-header.ps1` | Normaliza o frontmatter e remove blocos gerados antigos |
+| `lint-clusters.ps1` | Cluster divergente (erro); avisos: estado longo, Status atual com PR/URL, `pr_pending` sem URL, `#work-item`, doc em `exportacoes/` |
+| `build-index.ps1` | `INDEX.md` + `catalogo.jsonl` |
+| `dashboard-visual/scripts/build-dashboard.ps1` | `data.js` do dashboard e sweep de PR |
+| `add-pr.ps1` | Registra PR em `pr_pending` (cria o campo, não duplica) |
+| `split-task-historico.py` | Separa task concluída longa em estado + histórico, sem reescrever texto |
+| `azure-html2md.py` | Converte o HTML de um card do Azure para Markdown limpo (`reqs/`) |
+| `sync-all.ps1` | Roda os quatro primeiros em ordem — por marco (doc criado, PR aberto, task fechada) |
+
+Nunca corpo completo de doc em `docs/` de repo de projeto: só stub quando o YAML tiver `stub:`.

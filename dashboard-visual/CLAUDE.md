@@ -17,6 +17,11 @@ navegador (vale salvar nos favoritos).
   comandos e texto do Teams são calculados em `build-dashboard.ps1` (`Get-CardData`,
   `Get-QaRoundData`, `Get-DelegadaData`, `Get-TimeData`, `Get-LayerStates`, `Get-PrData`).
   O `app.js` não decide nada de negócio.
+- **Fonte dos dados:** frontmatter e seções do arquivo de estado (`tasks/{card}-{slug}.md`);
+  PRs vêm de `pr_pending`/`pr_merged`/`pr_rejected`. O `.historico.md` não é lido.
+- **Sweep de PR:** no `sync-all`, checa o estado real dos PRs via `gh`; com todos mergeados
+  registra `pr_merged` e fecha a task só se não houver `- [ ]` em `## O que falta` (senão
+  avisa). Não escreve no corpo do doc.
 - **Acento:** `app.js`, `app.css` e `dashboard.html` são UTF-8 normais. Só os `.ps1`
   evitam acento literal (PowerShell 5.1 lê arquivo sem BOM como ANSI).
 - **Atualização:** o `app.js` relê `data.js` a cada 20s e só redesenha se `generatedAt`

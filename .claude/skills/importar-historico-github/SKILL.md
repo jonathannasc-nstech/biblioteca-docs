@@ -21,7 +21,7 @@ Nunca dispara sozinha, nunca bloqueia o setup normal.
 
 ## O que faz
 
-Roda `_ferramenta/scripts/backfill-github-prs.ps1`, que:
+Roda `scripts/backfill-github-prs.ps1`, que:
 
 1. Busca via `gh search prs --owner {org} --author @me` (mergeadas +
    abertas) - sem precisar clonar nenhum repo.
@@ -63,7 +63,7 @@ rodar `sync-all.ps1`, nao ha comando dedicado ainda).
 ## Como rodar
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File _ferramenta/scripts/backfill-github-prs.ps1 -Org minha-org
+powershell -ExecutionPolicy Bypass -File scripts/backfill-github-prs.ps1 -Org minha-org
 ```
 
 Reportar ao usuario, ao final (o proprio script ja imprime isso): quantos
