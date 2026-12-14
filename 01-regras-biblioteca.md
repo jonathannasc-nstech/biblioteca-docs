@@ -14,7 +14,7 @@ Resumo humano. Agentes seguem a versão operacional em
 `.claude/skills/controle-documentacao/SKILL.md`.
 
 A Biblioteca é a memória entre agentes: o leitor principal é o agente que retoma a task.
-Para pessoa, o dashboard (`_ferramenta/dashboard-visual/dashboard.html`) ou um PDF pedido sob
+Para pessoa, o dashboard (`dashboard-visual/dashboard.html`) ou um PDF pedido sob
 demanda (`exportacoes/`, skill `biblioteca-pdf-export`).
 
 ## Formato (desde 2026-12-10): estado + histórico
@@ -34,16 +34,12 @@ Biblioteca/
 ├── catalogo.jsonl           # todos os docs, um por linha, para grep (gerado)
 ├── tasks/                   # estado + histórico por card
 ├── reqs/                    # pedido/card verbatim, índice de critérios no topo
-├── delegadas/               # task de outro dev (aba Time do dashboard)
+├── delegadas/               # task de outro dev (aba Time; criada na primeira delegação)
 ├── exportacoes/             # PDF/imagem para pessoa (sem frontmatter)
-├── progresso/               # só arquivo de apoio (script, massa); fora do fluxo
-├── planos/                  # backup local do ExitPlanMode (fora do git)
-├── task-code/ task-planning/ testes/ resumo/ handover-tecnico/   # legado, sem doc novo
-├── _templates/  _archive/  _ferramenta/
+├── _templates/  _archive/
+├── scripts/                 # sync, lint, índice, PRs
+└── dashboard-visual/        # dashboard.html + assets + build-dashboard.ps1
 ```
-
-Legado fica no lugar: stubs em repos de projeto apontam para `handover-tecnico/`, e a aba
-Completas do dashboard lê `resumo/`.
 
 ## IDs e PRs
 
@@ -51,7 +47,7 @@ Completas do dashboard lê `resumo/`.
 |---|---|
 | `task:` | Card âncora, o work item que o PO conhece. Único ID em comunicação |
 | `ids:` | Demais work items por papel: `qa=118458 tc-back=118147 parent=115890` |
-| `pr_pending` / `pr_merged` / `pr_rejected` | URLs dos PRs. Registrar com `_ferramenta/scripts/add-pr.ps1`; sem PR, sem linha |
+| `pr_pending` / `pr_merged` / `pr_rejected` | URLs dos PRs. Registrar com `scripts/add-pr.ps1`; sem PR, sem linha |
 
 No texto, citar o papel ("a Task QA"). Número indispensável: `AZ 118403` e `repo#558`.
 

@@ -50,7 +50,7 @@ $tableHeader = @(
 $index = @(
     '# Indice - Biblioteca'
     ''
-    '> **Gerado automaticamente.** Nao editar. Rode ``_ferramenta/scripts/sync-all.ps1`` apos alterar documentos.'
+    '> **Gerado automaticamente.** Nao editar. Rode ``scripts/sync-all.ps1`` apos alterar documentos.'
     ''
     "**Pasta:** ``$root``  "
     "**Atualizado:** $today"
@@ -63,7 +63,7 @@ $index = @(
     '|:--|:--|'
     '| Regras | [`01-regras-biblioteca.md`](01-regras-biblioteca.md) |'
     '| Task nova (formato atual) | [`_templates/task.md`](_templates/task.md), salvar em `tasks/` |'
-    '| Sincronizar tabelas + indice | ``_ferramenta/scripts/sync-all.ps1`` |'
+    '| Sincronizar tabelas + indice | ``scripts/sync-all.ps1`` |'
     '| Historico (grep, um doc por linha) | `catalogo.jsonl` |'
     ''
     '---'

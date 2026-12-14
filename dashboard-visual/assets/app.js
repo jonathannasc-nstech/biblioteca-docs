@@ -7,7 +7,7 @@
 
   var B = window.BIBLIOTECA;
   if (!B) {
-    document.querySelector('main').innerHTML = '<p class="empty">data.js não encontrado. Rode _ferramenta/scripts/sync-all.ps1.</p>';
+    document.querySelector('main').innerHTML = '<p class="empty">data.js não encontrado. Rode scripts/sync-all.ps1.</p>';
     return;
   }
 

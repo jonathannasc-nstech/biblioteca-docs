@@ -144,7 +144,7 @@ foreach ($d in $parsedDocs) {
     $pp = Clean-Field $d.Parsed.Meta['pr_pending']
     if ($pp -and $pp -notmatch 'https?://github\.com/') {
         $rel = $d.File.FullName.Substring($root.Length + 1) -replace '\\', '/'
-        $warnings += "$rel - pr_pending sem URL ('$pp'): remover a linha; registrar PR com _ferramenta/scripts/add-pr.ps1"
+        $warnings += "$rel - pr_pending sem URL ('$pp'): remover a linha; registrar PR com scripts/add-pr.ps1"
     }
 }
 

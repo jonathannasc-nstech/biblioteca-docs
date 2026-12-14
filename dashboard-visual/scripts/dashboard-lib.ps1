@@ -58,6 +58,13 @@ function Get-LaunchUri([string]$cmdText) {
     return 'biblioteca-cmd-run:' + [Uri]::EscapeDataString($cmdText)
 }
 
+# Comando que abre o Claude em $dir com $phrase (botao "Revisar PRs" da
+# delegada). Sumiu no refactor do dashboard v2 e a chamada ficou orfa.
+function Get-ClaudeCmd([string]$dir, [string]$phrase) {
+    $safe = $phrase.Replace('"', "'").Replace("'", "''")
+    return "powershell -NoProfile -Command `"cd '$($dir.Replace("'", "''"))'; claude '$safe'`""
+}
+
 function Get-CardCommands([PSCustomObject]$card) {
     # Envolvido em "powershell -NoProfile -Command" pra funcionar colado tanto
     # no cmd.exe (onde ; nao separa comandos, quebrava o cd) quanto no

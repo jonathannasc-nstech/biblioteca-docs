@@ -5,7 +5,7 @@ description: >-
   agentes. Use para task-code, plano de execucao, testes (unitarios+manuais), status,
   handover/handoff ou doc para terceiro (vira PDF em exportacoes/). Task = tasks/{card}-{slug}.md
   (estado, ate 150 linhas) + tasks/{card}-{slug}.historico.md (so acrescimo). NUNCA gravar
-  corpo completo em docs/ do repo. Rodar _ferramenta/scripts/sync-all.ps1 por marco.
+  corpo completo em docs/ do repo. Rodar scripts/sync-all.ps1 por marco.
   NUNCA editar INDEX.md nem catalogo.jsonl.
 ---
 
@@ -66,7 +66,7 @@ massa de teste) pode continuar la'. Fora de `tasks/`: `reqs/` (pedido verbatim) 
 - `ids:` (uma linha) = demais work items por papel: `ids: qa=118458 tc-back=118147 parent=115890`.
 - PRs: so' nos campos `pr_pending`/`pr_merged`/`pr_rejected` (URL completa). Registrar PR
   novo **na hora** com o script (cria o campo se nao existir, nao duplica):
-  `powershell -ExecutionPolicy Bypass -File _ferramenta/scripts/add-pr.ps1 -Doc tasks/{arquivo}.md -Url <url>`.
+  `powershell -ExecutionPolicy Bypass -File scripts/add-pr.ps1 -Doc tasks/{arquivo}.md -Url <url>`.
   Sem PR: **sem linha `pr_pending`** (nunca `—`).
 - No texto, citar o **papel** ("a Task QA", "o PR do back"). Numero indispensavel: `AZ 118403`
   (work item) e `repo#558` (PR). Nunca `#118403` solto (lint avisa).
@@ -76,7 +76,7 @@ massa de teste) pode continuar la'. Fora de `tasks/`: `reqs/` (pedido verbatim) 
 
 **Atualizar** (o comum): editar so' o que mudou no estado, `updated:` = hoje; o que virou
 passado vai para o historico. Task concluida com mais de 150 linhas: separar com
-`python -I _ferramenta/scripts/split-task-historico.py [arquivo] --apply` (move Plano, testes
+`python -I scripts/split-task-historico.py [arquivo] --apply` (move Plano, testes
 longos e Review sem reescrever texto; sem `--apply` so' simula).
 
 **Criar:**
@@ -86,7 +86,7 @@ longos e Review sem reescrever texto; sem `--apply` so' simula).
    nao injeta mais e remove os antigos.
 
 **Sync por marco** (doc criado, PR aberto, task fechada), nao a cada ajuste:
-`powershell -ExecutionPolicy Bypass -File _ferramenta/scripts/sync-all.ps1`. Ler os avisos do
+`powershell -ExecutionPolicy Bypass -File scripts/sync-all.ps1`. Ler os avisos do
 lint e corrigir os do doc tocado.
 
 ## Gate — REQ, Task Code e parent antes do plano (bloqueia)
@@ -98,7 +98,7 @@ so' pula se nao existir. 3. O parent (Feature/Epic) em `## Parent`, quando houve
 - No topo do `reqs/`, antes do verbatim: `## Indice` dizendo onde estao (secao e quantidade)
   os criterios de aceite, as regras de negocio e as respostas do PO. HTML do rastreador (ex.: Azure DevOps) convertido
   para Markdown limpo (sem `**` vazio, sem quebra no meio da frase, tabela como tabela);
-  texto verbatim. Conversor: `python -I _ferramenta/scripts/azure-html2md.py <json do MCP> <saida.md>`;
+  texto verbatim. Conversor: `python -I scripts/azure-html2md.py <json do MCP> <saida.md>`;
   conferir por contagem de palavras que nada sumiu. Exemplo: `reqs/114129-sinotica-pontos-controle.md`.
 - Demanda sem card (`task: general`): o pedido original do usuario vai verbatim em `reqs/{slug}.md`.
 - Task Code com "Duvidas -> produto": bloqueio em `### Riscos e bloqueios`; nao implementar a parte afetada.

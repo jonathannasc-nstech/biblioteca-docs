@@ -14,27 +14,34 @@ build. O agente (Claude Code) escreve os documentos; você navega.
 
 ## O dashboard
 
-Uma página HTML estática, salva nos favoritos do navegador.
+Uma página HTML estática, salva nos favoritos do navegador. Três abas
+(**Ativas**, **Time**, **Completas**), busca por task/repo/descrição e filtro
+por repositório; os dados se atualizam sozinhos a cada sync, sem recarregar.
 
-![Tasks ativas — card expandido com pendências, PRs por estado e comandos](docs/screenshots/dashboard-ativas.png)
+![Aba Ativas — um card por task, PRs resumidos, camadas e botões de ação](docs/screenshots/dashboard-ativas.png)
 
-- **Estado real do PR e do Azure DevOps** — verde aberto, roxo mergeado,
-  vermelho fechado (checado via `gh`).
-- **Pendências no card** — "aguardando"/"bloqueio" no doc aparece direto ali.
-- **Botões de ação** — retomar task ou reabrir pra QA abrem o terminal com
-  o comando pronto.
-
-![Tasks completas — grade compacta com busca](docs/screenshots/dashboard-completas.png)
-
-- Cards compactos, busca instantânea por task/repo/descrição, favoritos
-  fixados no topo.
-
-![Página de resumo — status, implementação, REQs, testes e tasks relacionadas](docs/screenshots/resumo-completo.png)
-
-- **Resumo por task** — o que foi implementado, qual REQ motivou, testes
-  feitos e links pros cards da mesma entrega em outros repos.
+- **Um card por task**, mesmo quando ela toca vários repos: PRs resumidos
+  numa pílula (aberto/mergeado/fechado, checado via `gh`) e o estado de
+  cada camada (migration, back, front, teste unitário, teste manual).
+- **Botões de ação** — "Retomar task" e "Reabrir p/ QA" abrem o terminal com
+  o comando pronto para o Claude.
 - **+ Nova Task** — formulário que abre o Claude já no repo certo, com o
-  prompt montado (e o REQ buscado no Azure DevOps, se o MCP estiver ligado).
+  prompt montado (e o card buscado no Azure DevOps, se o MCP estiver ligado).
+
+![Painel lateral — status, o que falta, implementado, REQs, PRs e documentos](docs/screenshots/dashboard-painel.png)
+
+- **Painel lateral** ao clicar no título: status atual, o que falta, o que
+  foi implementado, REQs, PRs, rodadas de QA e links para os documentos.
+
+![Aba Time — tasks delegadas por dev, com PRs e botão de revisar](docs/screenshots/dashboard-time.png)
+
+- **Time** (opcional) — tasks delegadas a outros devs, uma coluna por dev,
+  com o estágio de cada uma e o botão "Revisar PR" quando há PR aberto.
+
+![Aba Completas — tabela ordenável com paginação](docs/screenshots/dashboard-completas.png)
+
+- **Completas** — tabela ordenável e paginada, com as visões **Pendências**
+  (task encerrada com resumo atrasado) e **Arquivo** (`_archive/`).
 
 ## Começando
 

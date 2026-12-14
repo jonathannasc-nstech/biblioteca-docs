@@ -18,7 +18,7 @@ author: Seu Nome
 <!-- ESTADO da task, lido pelo agente para retomar: no maximo 150 linhas.
 Historico (review, tabelas de teste, plano antigo, decisao substituida) vai em
 tasks/TASK_ID-slug.historico.md, so' por acrescimo. IDs no frontmatter
-(task = card ancora, ids = papeis); PR so' via _ferramenta/scripts/add-pr.ps1
+(task = card ancora, ids = papeis); PR so' via scripts/add-pr.ps1
 (sem PR, sem linha pr_pending). No texto, citar o papel ("Task QA", "PR do
 back"); numero so' como `AZ 118403` / `repo#558`. -->
 
